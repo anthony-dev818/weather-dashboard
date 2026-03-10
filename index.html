@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Dashboard</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .weather-gradient-sunny { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .weather-gradient-cloudy { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .weather-gradient-rainy { background: linear-gradient(135deg, #373B44 0%, #4286f4 100%); }
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-float { animation: float 3s ease-in-out infinite; }
+        @keyframes spin-slow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin-slow { animation: spin-slow 20s linear infinite; }
+    </style>
+</head>
+<body class="bg-gray-900 min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const API_KEY = '30d7ead409fbff97ff80249083d5daee'; // Replace with your OpenWeatherMap API key
+        const BASE_URL = 'https://api.openweathermap.org/data/2.5';
+
+        const getWeather = async (city) => {
+            // For demo purposes, return mock data if no API key
+            if (API_KEY === 'YOUR_API_KEY') {
+                return new Promise((resolve) => {
+                    setTimeout(() => {
+                        resolve({
+                            name: city,
+                            main: {
+                                temp: Math.round(Math.random() * 30 + 10),
+                                feels_like: Math.round(Math.random() * 30 + 10),
+                                humidity: Math.round(Math.random() * 60 + 40),
+                                pressure: 1013
+                            },
+                            weather: [{
+                                main: ['Clear', 'Clouds', 'Rain', 'Snow'][Math.floor(Math.random() * 4)],
+                                description: 'scattered clouds',
+                                icon: '02d'
+                            }],
+                            wind: {
+                                speed: (Math.random() * 10 + 2).toFixed(1)
+                            },
+                            sys: {
+                                country: 'US',
+                                sunrise: Date.now() / 1000 - 3600,
+                                sunset: Date.now() / 1000 + 3600
+                            }
+                        });
+                    }, 500);
+                });
+            }
+
+            try {
+                const response = await fetch(
+                    `${BASE_URL}/weather?q=${city}&appid=${API_KEY}&units=metric`
+                );
+                if (!response.ok) throw new Error('City not found');
+                return await response.json();
+            } catch (error) {
+                throw error;
+            }
+        };
+
+        const SearchBar = ({ onSearch, loading }) => {
+            const [city, setCity] = useState('');
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (city.trim()) {
+                    onSearch(city.trim());
+                }
+            };
+
+            return (
+                <form onSubmit={handleSubmit} className="w-full max-w-md mx-auto">
+                    <div className="relative group">
+                        <input
+                            type="text"
+                            value={city}
+                            onChange={(e) => setCity(e.target.value)}
+                            placeholder="Search for a city..."
+                            className="w-full px-6 py-4 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-white/50 focus:bg-white/20 transition-all duration-300 shadow-lg"
+                        />
+                        <button
+                            type="submit"
+                            disabled={loading}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/20 hover:bg-white/30 disabled:opacity-50 transition-all duration-300 group-hover:scale-105"
+                        >
+                            {loading ? (
+                                <svg className="w-5 h-5 text-white animate-spin" fill="none" viewBox="0 0 24 24">
+                                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                </svg>
+                            ) : (
+                                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                </svg>
+                            )}
+                        </button>
+                    </div>
+                </form>
+            );
+        };
+
+        const WeatherCard = ({ data }) => {
+            if (!data) return null;
+
+            const getWeatherIcon = (condition) => {
+                const icons = {
+                    'Clear': (
+                        <svg className="w-24 h-24 text-yellow-400 animate-spin-slow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="5" strokeWidth="2" fill="currentColor" fillOpacity="0.3"></circle>
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 1v2m0 18v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M1 12h2m18 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+                        </svg>
+                    ),
+                    'Clouds': (
+                        <svg className="w-24 h-24 text-gray-300 animate-float" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M17.5,19c-3.037,0-5.5-2.463-5.5-5.5c0-1.45,0.563-2.768,1.48-3.752C13.18,9.338,13.089,9.172,13,9 c-2.209,0-4,1.791-4,4c0,0.34,0.038,0.67,0.105,0.992C8.877,13.371,8.457,13.333,8,13.333c-2.577,0-4.667,2.09-4.667,4.667 S5.423,22.667,8,22.667h9.5c2.485,0,4.5-2.015,4.5-4.5S19.985,13.667,17.5,13.667z" opacity="0.6"/>
+                            <path d="M17.5,6c-3.037,0-5.5,2.463-5.5,5.5c0,1.45,0.563,2.768,1.48,3.752C13.18,15.338,13.089,15.172,13,15 c-2.209,0-4,1.791-4,4c0,0.34,0.038,0.67,0.105,0.992C8.877,19.371,8.457,19.333,8,19.333c-2.577,0-4.667,2.09-4.667,4.667 S5.423,28.667,8,28.667h9.5c2.485,0,4.5-2.015,4.5-4.5S19.985,19.667,17.5,19.667z" transform="translate(0, -6)" fillOpacity="0.8"/>
+                        </svg>
+                    ),
+                    'Rain': (
+                        <svg className="w-24 h-24 text-blue-400 animate-float" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 19l-2 3m6-3l-2 3" className="animate-pulse" />
+                        </svg>
+                    ),
+                    'Snow': (
+                        <svg className="w-24 h-24 text-white animate-spin-slow" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 3v18m-6.364-6.364l12.728-12.728M5.636 5.636l12.728 12.728M12 8a4 4 0 100 8 4 4 0 000-8z" />
+                        </svg>
+                    )
+                };
+                return icons[condition] || icons['Clear'];
+            };
+
+            const getBackgroundClass = (condition) => {
+                const classes = {
+                    'Clear': 'from-blue-400 to-blue-600',
+                    'Clouds': 'from-gray-400 to-gray-600',
+                    'Rain': 'from-gray-700 to-blue-800',
+                    'Snow': 'from-blue-100 to-blue-300'
+                };
+                return classes[condition] || 'from-blue-400 to-blue-600';
+            };
+
+            const formatTime = (timestamp) => {
+                return new Date(timestamp * 1000).toLocaleTimeString('en-US', {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            };
+
+            return (
+                <div className={`mt-8 rounded-3xl overflow-hidden shadow-2xl bg-gradient-to-br ${getBackgroundClass(data.weather[0].main)} transition-all duration-500 animate-fade-in`}>
+                    <div className="p-8 text-white">
+                        <div className="flex justify-between items-start mb-8">
+                            <div>
+                                <h2 className="text-3xl font-bold mb-1">{data.name}</h2>
+                                <p className="text-white/80 text-sm">{data.sys.country}</p>
+                                <p className="text-white/60 text-xs mt-1">
+                                    {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                                </p>
+                            </div>
+                            <div className="text-right">
+                                {getWeatherIcon(data.weather[0].main)}
+                            </div>
+                        </div>
+
+                        <div className="text-center mb-8">
+                            <div className="text-7xl font-bold mb-2">{Math.round(data.main.temp)}°</div>
+                            <div className="text-xl capitalize text-white/90">{data.weather[0].description}</div>
+                            <div className="text-sm text-white/60">Feels like {Math.round(data.main.feels_like)}°</div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 mb-6">
+                            <div className="glass-effect rounded-2xl p-4 text-center">
+                                <svg className="w-6 h-6 mx-auto mb-2 text-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                                </svg>
+                                <div className="text-sm text-white/60">Humidity</div>
+                                <div className="text-lg font-semibold">{data.main.humidity}%</div>
+                            </div>
+                            <div className="glass-effect rounded-2xl p-4 text-center">
+                                <svg className="w-6 h-6 mx-auto mb-2 text-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <div className="text-sm text-white/60">Wind Speed</div>
+                                <div className="text-lg font-semibold">{data.wind.speed} m/s</div>
+                            </div>
+                            <div className="glass-effect rounded-2xl p-4 text-center">
+                                <svg className="w-6 h-6 mx-auto mb-2 text-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                                </svg>
+                                <div className="text-sm text-white/60">Sunrise</div>
+                                <div className="text-lg font-semibold">{formatTime(data.sys.sunrise)}</div>
+                            </div>
+                            <div className="glass-effect rounded-2xl p-4 text-center">
+                                <svg className="w-6 h-6 mx-auto mb-2 text-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                                </svg>
+                                <div className="text-sm text-white/60">Sunset</div>
+                                <div className="text-lg font-semibold">{formatTime(data.sys.sunset)}</div>
+                            </div>
+                        </div>
+                        <div className="glass-effect rounded-2xl p-4 flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <svg className="w-6 h-6 text-white/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                                </svg>
+                                <span className="text-white/60">Pressure</span>
+                            </div>
+                            <span className="text-lg font-semibold">{data.main.pressure} hPa</span>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [weatherData, setWeatherData] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState(null);
+
+            const handleSearch = async (city) => {
+                setLoading(true);
+                setError(null);
+                try {
+                    const data = await getWeather(city);
+                    setWeatherData(data);
+                } catch (err) {
+                    setError('Failed to fetch weather data. Please try again.');
+                    setWeatherData(null);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            useEffect(() => {
+                handleSearch('London');
+            }, []);
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-gray-900 p-4 md:p-8">
+                    <div className="max-w-md mx-auto">
+                        <div className="text-center mb-8">
+                            <h1 className="text-4xl font-bold text-white mb-2">Weather Dashboard</h1>
+                            <p className="text-gray-400">Check weather conditions worldwide</p>
+                        </div>
+
+                        <SearchBar onSearch={handleSearch} loading={loading} />
+
+                        {error && (
+                            <div className="mt-4 p-4 bg-red-500/20 border border-red-500/50 rounded-xl text-red-200 text-center">
+                                {error}
+                            </div>
+                        )}
+
+                        <WeatherCard data={weatherData} />
+
+                       
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
